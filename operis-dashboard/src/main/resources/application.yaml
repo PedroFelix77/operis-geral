@@ -1,0 +1,128 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  application:
+    name: operis-dashboard
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/operis_dashboard
+    username: operis
+    password: operis123
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      auto-startup: false
+    consumer:
+      group-id: operis-dashboard-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: java.util.LinkedHashMap
+
+server:
+  port: 8084
+
+app:
+  core:
+    base-url: ${CORE_BASE_URL:http://localhost:8082}
+    service-token: ${CORE_SERVICE_TOKEN:}
+  kafka:
+    listeners:
+      enabled: ${KAFKA_LISTENERS_ENABLED:true}
+    listener:
+      retry-interval-ms: 30000
+  dashboard:
+    recalc:
+      enabled: ${DASHBOARD_RECALC_ENABLED:true}
+      cron: "0 0 2 * * *"
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # circuitbreakers expõe estado do CB via /actuator/circuitbreakers
+        include: "health,info,metrics,circuitbreakers"
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: "livenessState"
+        readiness:
+          # CB não entra no readiness: dashboard degrada graciosamente quando core está fora
+          include: "readinessState,db"
+  info:
+    env:
+      enabled: true
+  health:
+    circuitbreakers:
+      enabled: true
+
+info:
+  app:
+    name: operis-dashboard
+    description: "Dashboard & Compliance Aggregation"
+    version: "1.0.0"
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      core-api:
+        # Janela de 10 chamadas para calcular taxa de falha
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        # Mínimo de chamadas antes de avaliar o circuito
+        minimum-number-of-calls: 5
+        # Abre o circuito se ≥ 50% das chamadas falharem
+        failure-rate-threshold: 50
+        # Aguarda 30s antes de tentar reabrir (HALF-OPEN)
+        wait-duration-in-open-state: 30s
+        # Permite 3 chamadas de teste no estado HALF-OPEN
+        permitted-number-of-calls-in-half-open-state: 3
+        # Transição automática OPEN → HALF-OPEN após wait-duration
+        automatic-transition-from-open-to-half-open-enabled: true
+        # Chamadas > 3s são consideradas lentas
+        slow-call-duration-threshold: 3s
+        # Abre o circuito se ≥ 80% das chamadas forem lentas
+        slow-call-rate-threshold: 80
+        # Exceções que contam como falha
+        record-exceptions:
+          - java.io.IOException
+          - java.net.ConnectException
+          - org.springframework.web.client.RestClientException
+          - java.util.concurrent.TimeoutException
+
+logging:
+  level:
+    com.operis: DEBUG
+    org.springframework.kafka: INFO
+    org.apache.kafka.clients.NetworkClient: ERROR

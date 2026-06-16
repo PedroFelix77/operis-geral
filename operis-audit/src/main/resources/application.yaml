@@ -1,0 +1,79 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  application:
+    name: operis-audit
+
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/operis_audit}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      # Sempre false — o KafkaListenerBootstrapper inicia os consumers quando o broker estiver up
+      auto-startup: false
+    consumer:
+      group-id: operis-audit-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: java.util.LinkedHashMap
+
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+server:
+  port: 8083
+
+app:
+  kafka:
+    listeners:
+      # false = audit sobe sem consumers (útil para testar só a API REST)
+      enabled: ${KAFKA_LISTENERS_ENABLED:true}
+    listener:
+      retry-interval-ms: 30000
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,info,metrics"
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: "livenessState"
+        readiness:
+          # mongo verifica conexão com o MongoDB; kafka omitido (consumer inicia via bootstrapper)
+          include: "readinessState,mongo"
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: operis-audit
+    description: "Audit & Event Logging"
+    version: "1.0.0"
+
+logging:
+  level:
+    com.operis: DEBUG
+    org.springframework.kafka: INFO
+    org.apache.kafka.clients.NetworkClient: ERROR
+    org.apache.kafka.clients.consumer.internals: WARN

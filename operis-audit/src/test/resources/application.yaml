@@ -1,0 +1,10 @@
+jwt:
+  secret: test-jwt-secret-operis-audit-minimum-32-chars
+  expiration: 86400000
+
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/operis_audit_test
