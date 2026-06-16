@@ -1,0 +1,89 @@
+@startuml Operis - Diagrama de Componentes
+!theme plain
+left to right direction
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor black
+skinparam LineColor black
+skinparam packageStyle rectangle
+skinparam component {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam package {
+  BackgroundColor white
+  BorderColor black
+}
+
+title Operis — Diagrama de Componentes
+
+' ── Camada cliente ────────────────────────────────────────────────────────────
+package "Frontend\nReact :3000" as FE {
+  component [Páginas] as UI
+  component [Services] as SVC
+  component [HTTP Client] as HTTP
+  UI --> SVC --> HTTP
+}
+
+' ── Camada de serviços ────────────────────────────────────────────────────────
+package "operis-iam\n:8081" as IAM {
+  component [REST] as IAM_REST
+  component [Aplicação] as IAM_APP
+  component [Persistência] as IAM_DB
+  IAM_REST --> IAM_APP --> IAM_DB
+}
+
+package "operis-core\n:8082" as CORE {
+  component [REST] as CORE_REST
+  component [Aplicação] as CORE_APP
+  component [Persistência] as CORE_DB
+  CORE_REST --> CORE_APP --> CORE_DB
+}
+
+package "operis-dashboard\n:8084" as DASH {
+  component [REST] as DASH_REST
+  component [Aplicação] as DASH_APP
+  component [Persistência] as DASH_DB
+  DASH_REST --> DASH_APP --> DASH_DB
+}
+
+package "operis-audit\n:8083" as AUDIT <<optional>> {
+  component [REST] as AUDIT_REST
+  component [Aplicação] as AUDIT_APP
+  component [Persistência] as AUDIT_DB
+  AUDIT_REST --> AUDIT_APP --> AUDIT_DB
+}
+
+' ── Transversal ───────────────────────────────────────────────────────────────
+package "operis-common" as COMMON {
+  component [JWT / Segurança] as JWT
+}
+
+queue "Kafka" as KAFKA
+
+' ── Integrações ───────────────────────────────────────────────────────────────
+HTTP --> IAM_REST : REST
+HTTP --> CORE_REST : REST
+HTTP --> DASH_REST : REST
+HTTP ..> AUDIT_REST : REST
+
+DASH_APP ..> CORE_REST : REST\n(síncrono)
+
+IAM_APP --> KAFKA : publica
+CORE_APP --> KAFKA : publica
+KAFKA --> DASH_APP : consome
+KAFKA --> AUDIT_APP : consome
+
+IAM ..> JWT
+CORE ..> JWT
+DASH ..> JWT
+AUDIT ..> JWT
+
+legend bottom
+  REST = HTTP + JSON + Bearer JWT  |  Kafka = eventos assíncronos  |  audit = opcional no docker-compose
+endlegend
+
+@enduml

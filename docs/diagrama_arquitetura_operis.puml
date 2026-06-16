@@ -1,0 +1,78 @@
+@startuml Operis - Diagrama de Arquitetura
+!theme plain
+top to bottom direction
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor black
+skinparam LineColor black
+skinparam packageStyle rectangle
+skinparam node {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam database {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam queue {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+
+title Operis — Diagrama de Arquitetura
+
+actor "Usuário\n(Admin · Gestor · Técnico)" as USER
+
+node "operis-frontend\nReact · :3000" as FE
+
+together {
+  node "operis-iam\n:8081" as IAM
+  node "operis-core\n:8082" as CORE
+  node "operis-dashboard\n:8084" as DASH
+  node "operis-audit\n:8083" as AUDIT <<optional>>
+}
+
+database "PostgreSQL\noperis_iam · operis_core · operis_dashboard" as PG
+database "MongoDB\noperis_audit" as MONGO
+queue "Apache Kafka\n:9092" as KAFKA
+
+USER --> FE : HTTPS
+
+FE --> IAM : login · usuários
+FE --> CORE : dados operacionais
+FE --> DASH : indicadores
+FE ..> AUDIT : logs
+
+IAM --> PG
+CORE --> PG
+DASH --> PG
+AUDIT --> MONGO
+
+IAM --> KAFKA
+CORE --> KAFKA
+KAFKA --> DASH : conformidade / risco
+KAFKA --> AUDIT : auditoria
+
+DASH ..> CORE : consulta REST
+
+note right of FE
+  JWT emitido pelo IAM
+  e reutilizado nos demais serviços
+end note
+
+note bottom of AUDIT
+  Opcional no ambiente local
+end note
+
+legend bottom
+  database-per-service  |  REST síncrono  |  Kafka assíncrono  |  Docker Compose
+endlegend
+
+@enduml

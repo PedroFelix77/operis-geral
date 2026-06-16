@@ -1,0 +1,340 @@
+@startuml Operis - Diagrama Entidade-Relacionamento
+!theme plain
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor black
+skinparam LineColor black
+skinparam package {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+skinparam entity {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+skinparam legend {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+skinparam title {
+  FontColor black
+  BorderColor black
+}
+
+title Operis — Modelo Entidade-Relacionamento (v3)\nReferências entre microsserviços são lógicas (UUID), sem FK física entre bancos
+
+' =============================================================================
+' operis-iam — PostgreSQL operis_iam
+' =============================================================================
+package "operis-iam\n(PostgreSQL: operis_iam)" as pkg_iam {
+
+  entity "users" as users {
+    * **id** : UUID <<PK>>
+    --
+    nome : VARCHAR(150)
+    email : VARCHAR(255) <<UK>>
+    senha_hash : VARCHAR(255)
+    perfil : ENUM
+    ativo : BOOLEAN
+    criado_por : UUID <<FK>>
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+}
+
+' =============================================================================
+' operis-core — PostgreSQL operis_core
+' =============================================================================
+package "operis-core\n(PostgreSQL: operis_core)" as pkg_core {
+
+  entity "setores" as setores {
+    * **id** : UUID <<PK>>
+    --
+    nome : VARCHAR(150) <<UK>>
+    descricao : TEXT
+    ativo : BOOLEAN
+    registrado_por : UUID
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "cargos" as cargos {
+    * **id** : UUID <<PK>>
+    --
+    nome : VARCHAR(150) <<UK>>
+    descricao : TEXT
+    nivel_risco : ENUM
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "colaboradores" as colaboradores {
+    * **id** : UUID <<PK>>
+    --
+    setor_id : UUID <<FK>>
+    cargo_id : UUID <<FK>>
+    user_id : UUID <<UK>>
+    registrado_por : UUID
+    nome : VARCHAR(150)
+    cpf : VARCHAR(14) <<UK>>
+    matricula : VARCHAR(50) <<UK>>
+    data_admissao : DATE
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "epis" as epis {
+    * **id** : UUID <<PK>>
+    --
+    nome : VARCHAR(150)
+    descricao : TEXT
+    ca_numero : VARCHAR(20)
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "colaborador_epis" as colaborador_epis {
+    * **id** : UUID <<PK>>
+    --
+    colaborador_id : UUID <<FK>>
+    epi_id : UUID <<FK>>
+    registrado_por : UUID
+    data_entrega : DATE
+    data_validade : DATE
+    status : ENUM
+    observacoes : TEXT
+    devolvido_em : TIMESTAMP
+    motivo_devolucao : VARCHAR(20)
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "solicitacoes_epi" as solicitacoes_epi {
+    * **id** : UUID <<PK>>
+    --
+    colaborador_id : UUID <<FK>>
+    epi_id : UUID <<FK>>
+    motivo : TEXT
+    status : ENUM
+    observacao_resposta : TEXT
+    atendida_por : UUID
+    atendida_em : TIMESTAMP
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "treinamentos" as treinamentos {
+    * **id** : UUID <<PK>>
+    --
+    nome : VARCHAR(150)
+    descricao : TEXT
+    carga_horaria : INTEGER
+    validade_dias : INTEGER
+    obrigatorio : BOOLEAN
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "colaborador_treinamentos" as colaborador_treinamentos {
+    * **id** : UUID <<PK>>
+    --
+    colaborador_id : UUID <<FK>>
+    treinamento_id : UUID <<FK>>
+    registrado_por : UUID
+    data_realizacao : DATE
+    data_validade : DATE
+    instituicao : VARCHAR(150)
+    status : ENUM
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "exames_ocupacionais" as exames_ocupacionais {
+    * **id** : UUID <<PK>>
+    --
+    colaborador_id : UUID <<FK>>
+    registrado_por : UUID
+    tipo : ENUM
+    data_realizacao : DATE
+    data_validade : DATE
+    resultado : ENUM
+    medico_responsavel : VARCHAR(150)
+    crm_medico : VARCHAR(20)
+    observacoes : TEXT
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "incidentes" as incidentes {
+    * **id** : UUID <<PK>>
+    --
+    setor_id : UUID <<FK>>
+    registrado_por : UUID
+    titulo : VARCHAR(255)
+    descricao : TEXT
+    classificacao : ENUM
+    causa_raiz : TEXT
+    medidas_corretivas : TEXT
+    data_ocorrencia : DATE
+    hora_ocorrencia : TIME
+    ativo : BOOLEAN
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+
+  entity "incidente_colaboradores" as incidente_colaboradores {
+    * **id** : UUID <<PK>>
+    --
+    incidente_id : UUID <<FK>>
+    colaborador_id : UUID <<FK>>
+    papel : ENUM
+    houve_lesao : BOOLEAN
+    descricao_lesao : TEXT
+    parte_corpo_atingida : VARCHAR(100)
+    houve_afastamento : BOOLEAN
+    dias_afastamento : INTEGER
+    data_retorno_prevista : DATE
+    observacoes : TEXT
+    criado_em : TIMESTAMP
+    atualizado_em : TIMESTAMP
+  }
+}
+
+' =============================================================================
+' operis-dashboard — PostgreSQL operis_dashboard
+' =============================================================================
+package "operis-dashboard\n(PostgreSQL: operis_dashboard)" as pkg_dash {
+
+  entity "conformidade_colaborador" as conformidade_colaborador {
+    * **id** : UUID <<PK>>
+    --
+    colaborador_id : UUID
+    setor_id : UUID
+    epis_total : INTEGER
+    epis_validos : INTEGER
+    treinamentos_total : INTEGER
+    treinamentos_validos : INTEGER
+    exames_total : INTEGER
+    exames_validos : INTEGER
+    perc_epis : FLOAT
+    perc_treinamentos : FLOAT
+    perc_exames : FLOAT
+    indice_conformidade : FLOAT
+    conforme : BOOLEAN
+    calculado_em : TIMESTAMP
+  }
+
+  entity "conformidade_setor" as conformidade_setor {
+    * **id** : UUID <<PK>>
+    --
+    setor_id : UUID
+    nome_setor : VARCHAR(150)
+    total_colaboradores : INTEGER
+    colaboradores_conformes : INTEGER
+    perc_epis : FLOAT
+    perc_treinamentos : FLOAT
+    perc_exames : FLOAT
+    indice_conformidade : FLOAT
+    calculado_em : TIMESTAMP
+  }
+
+  entity "riscos_operacionais" as riscos_operacionais {
+    * **id** : UUID <<PK>>
+    --
+    setor_id : UUID
+    periodo_referencia : DATE
+    total_incidentes : INTEGER
+    incidentes_com_afastamento : INTEGER
+    total_dias_afastamento : INTEGER
+    taxa_incidentes : FLOAT
+    indice_conformidade_setor : FLOAT
+    score_risco : FLOAT
+    classificacao_risco : ENUM
+    calculado_em : TIMESTAMP
+  }
+}
+
+' =============================================================================
+' operis-audit — MongoDB operis_audit
+' =============================================================================
+package "operis-audit\n(MongoDB: operis_audit)" as pkg_audit {
+
+  entity "audit_logs" as audit_logs {
+    * **_id** : ObjectId <<PK>>
+    --
+    tipo_evento : String
+    origem : String
+    topico : String
+    usuario_id : UUID
+    email : String
+    perfil : String
+    entidade : String
+    entidade_id : UUID
+    acao : String
+    ip_origem : String
+    payload : Document
+    ocorrido_em : Date
+    criado_em : Date
+  }
+}
+
+' =============================================================================
+' Relacionamentos — FK física (operis-core e operis-iam)
+' =============================================================================
+users ||--o{ users : "criado_por"
+setores ||--o{ colaboradores : "setor_id"
+cargos ||--o{ colaboradores : "cargo_id"
+colaboradores ||--o{ colaborador_epis : "colaborador_id"
+epis ||--o{ colaborador_epis : "epi_id"
+colaboradores ||--o{ solicitacoes_epi : "colaborador_id"
+epis ||--o{ solicitacoes_epi : "epi_id"
+colaboradores ||--o{ colaborador_treinamentos : "colaborador_id"
+treinamentos ||--o{ colaborador_treinamentos : "treinamento_id"
+colaboradores ||--o{ exames_ocupacionais : "colaborador_id"
+setores ||--o{ incidentes : "setor_id"
+incidentes ||--o{ incidente_colaboradores : "incidente_id"
+colaboradores ||--o{ incidente_colaboradores : "colaborador_id"
+
+' =============================================================================
+' Relacionamentos lógicos (sem FK entre bancos / microsserviços)
+' =============================================================================
+users |o..o| colaboradores : "user_id\n(lógico IAM→CORE)"
+users ..> colaborador_epis : "registrado_por"
+users ..> solicitacoes_epi : "atendida_por"
+users ..> colaborador_treinamentos : "registrado_por"
+users ..> exames_ocupacionais : "registrado_por"
+users ..> incidentes : "registrado_por"
+users ..> setores : "registrado_por"
+
+colaboradores ..> conformidade_colaborador : "colaborador_id\n(lógico CORE→DASH)"
+setores ..> conformidade_colaborador : "setor_id\n(lógico CORE→DASH)"
+setores ..> conformidade_setor : "setor_id\n(lógico CORE→DASH)"
+setores ..> riscos_operacionais : "setor_id\n(lógico CORE→DASH)"
+
+users ..> audit_logs : "usuario_id\n(via Kafka, lógico)"
+
+legend right
+  |= Símbolo |= Significado |
+  | **PK** | Chave primária |
+  | **FK** | Chave estrangeira física |
+  | **UK** | Unique |
+  | Linha sólida | Relacionamento com FK no banco |
+  | Linha tracejada | Referência lógica entre microsserviços |
+endlegend
+
+@enduml
